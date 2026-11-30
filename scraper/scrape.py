@@ -227,7 +227,13 @@ def main():
     print(f"\\n✅ 已同步 {updated} 天数据；数据库共 {len(result)} 天")
     print(f"📁 已保存：{HISTORY_FILE}")
     print(f"📅 最新日期：{max(archived)}")
-    print("ℹ️ 当前公开归档提供成交套数和面积；成交总金额、成交均价及挂牌变化尚无可验证字段。")
+    print("ℹ️ 日频成交数据源：公开归档（成交套数、面积）。")
+    try:
+        from market_monthly import sync_monthly_report
+        sync_monthly_report()
+    except Exception as exc:
+        # 月报是补充源；即使第三方报告页暂时不可用，也不影响日频成交数据入库。
+        print(f"⚠️ 月度挂牌/价格摘要暂不可用，本次保留历史月报数据：{exc}")
 
 
 if __name__ == "__main__":
