@@ -23,3 +23,11 @@ export interface MarketMonthlyRecord {
   frequency: 'monthly';
   notes: string[];
 }
+
+export interface MonthlyDailySummary {
+  period: string;
+  days: number;
+  units: number;
+  area: number;
+  avgArea: number | null;
+}
