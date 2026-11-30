@@ -1,19 +1,16 @@
-import { DayRecord } from '../types';
-
-// Vite 在构建时把 JSON import 打包进去，无需运行时请求
-// 数据文件通过 GitHub Actions 每日更新后重新构建
+import { DayRecord, MarketMonthlyRecord } from '../types';
 import rawData from '../../../data/history/data.json';
+import rawMonthlyMarketData from '../../../data/history/market_monthly.json';
 
 export const allData: DayRecord[] = rawData as DayRecord[];
+export const monthlyMarketData: MarketMonthlyRecord[] = rawMonthlyMarketData as MarketMonthlyRecord[];
 
 export function getLatest(): DayRecord | null {
   if (allData.length === 0) return null;
   return allData[allData.length - 1];
 }
 
-export function getLast(n: number): DayRecord[] {
-  return allData.slice(-n);
-}
+export function getLast(n: number): DayRecord[] { return allData.slice(-n); }
 
 export function formatArea(sqm: number | null): string {
   if (sqm === null) return '—';
