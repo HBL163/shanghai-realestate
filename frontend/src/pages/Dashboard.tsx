@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { allData, getLatest, getLast, formatArea, formatNum, monthlyMarketData, getMonthlySecondHandSummary } from '../utils/data';
+import { getLatest, getLast, formatArea, formatNum, monthlyMarketData, getMonthlySecondHandSummary } from '../utils/data';
 import { StatCard } from '../components/StatCard';
 import { TrendChart } from '../components/TrendChart';
 import { Building2, TrendingUp, LayoutList, RefreshCw } from 'lucide-react';
