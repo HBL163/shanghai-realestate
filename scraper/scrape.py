@@ -47,12 +47,11 @@ URLS = {
 
 # ─── Playwright 提取页面文本 ──────────────────────────────────────────────────
 async def get_page_text(url: str) -> str:
-    """Playwright 完整渲染页面，等待真实内容加载后返回可见文本"""
+    """渲染公开页面并记录诊断信息；空白页面不能被当作成功采集。"""
     async with async_playwright() as p:
         browser = await p.chromium.launch(
             headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
-                  "--disable-blink-features=AutomationControlled"],
+            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
         )
         ctx = await browser.new_context(
             extra_http_headers=BROWSER_HEADERS,
@@ -60,34 +59,48 @@ async def get_page_text(url: str) -> str:
             locale="zh-CN",
             user_agent=BROWSER_HEADERS["User-Agent"],
         )
-        # 隐藏 webdriver 特征
-        await ctx.add_init_script("""
-            Object.defineProperty(navigator, 'webdriver', {get: () => undefined});
-        """)
         page = await ctx.new_page()
+        failed_requests = []
+        navigation_responses = []
+        page.on("requestfailed", lambda req: failed_requests.append(
+            f"{req.method} {req.url}: {req.failure}"
+        ))
+        page.on("response", lambda resp: navigation_responses.append(
+            f"{resp.status} {resp.url}"
+        ) if resp.request.is_navigation_request() else None)
 
         print(f"    → 访问 {url}")
-        await page.goto(url, wait_until="domcontentloaded", timeout=45000)
+        response = await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        print(f"    → 页面响应状态: {response.status if response else '无主文档响应'}")
+        print(f"    → 最终 URL: {page.url}")
+        print(f"    → 页面标题: {await page.title()}")
 
-        # 等待页面真实内容：最长等 15 秒，每秒检查一次
-        real_content = False
         for i in range(15):
             await page.wait_for_timeout(1000)
-            text = await page.inner_text("body")
-            # 真实页面包含"套数"或"成交"或"挂牌"
+            body = page.locator("body")
+            text = await body.inner_text(timeout=5000) if await body.count() else ""
+            print(f"    → 第 {i+1}s 页面文本：{len(text)} 字符")
             if any(kw in text for kw in ["套数", "成交", "挂牌", "平方米", "㎡"]):
-                real_content = True
-                print(f"    → 第 {i+1}s 检测到真实内容（{len(text)} 字符）")
                 break
-            print(f"    → 第 {i+1}s 等待内容加载... ({len(text)} 字)")
 
-        if not real_content:
-            print("    ⚠️  15秒内未检测到真实内容，尝试继续解析")
+        body = page.locator("body")
+        text = await body.inner_text(timeout=10000) if await body.count() else ""
+        if not text.strip():
+            debug_dir = DATA_DIR / "debug"
+            debug_dir.mkdir(exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            try:
+                await page.screenshot(path=str(debug_dir / f"blank_{stamp}.png"), full_page=True)
+                (debug_dir / f"blank_{stamp}.html").write_text(await page.content(), encoding="utf-8")
+            except Exception as e:
+                print(f"    → 保存诊断文件失败: {e}")
+            print(f"    → 导航响应：{navigation_responses}")
+            print(f"    → 失败请求（最多10条）：{failed_requests[:10]}")
+            await browser.close()
+            raise RuntimeError("目标网页返回空白 DOM（body 文本为 0），已保存诊断文件，拒绝继续写入空数据。")
 
-        text = await page.inner_text("body")
         await browser.close()
-
-    return text
+        return text
 
 
 # ─── 正则兜底解析 ─────────────────────────────────────────────────────────────
@@ -271,7 +284,10 @@ async def main():
     except Exception as e:
         print(f"  ❌ 二手房采集异常: {e}")
 
-    print("\n  ⏳ 等待 6 秒（合规间隔）...")
+    print("\n  ⏳ 等待 6 秒（合规间    if all(v is None for v in [sh_u, sh_a, nh_u, nh_a, li_t]):
+        raise RuntimeError("本次采集所有核心字段均为空，拒绝写入空记录；请查看 debug 诊断文件。")
+
+隔）...")
     await asyncio.sleep(6)
 
     try:
