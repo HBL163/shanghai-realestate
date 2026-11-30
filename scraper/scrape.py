@@ -141,12 +141,8 @@ def main():
     print(f"📁 已保存：{HISTORY_FILE}")
     print(f"📅 最新日期：{max(archived)}")
     print("ℹ️ 日频成交数据源：公开归档（成交套数、面积）。")
-    try:
-        from market_monthly import sync_monthly_report
-        sync_monthly_report()
-    except Exception as exc:
-        # 月报是补充源；即使第三方报告页暂时不可用，也不影响日频成交数据入库。
-        print(f"⚠️ 月度挂牌/价格摘要暂不可用，本次保留历史月报数据：{exc}")
+    # 不自动抓取需要付费阅读的月报正文；付费墙页面不能作为免费数据源。
+    print("ℹ️ 月度挂牌/成交价格源尚未验证为免费公开数据，本次不写入估算值。")
 
 
 if __name__ == "__main__":
