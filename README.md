@@ -1,81 +1,64 @@
 # 上海房地产数据看板
 
-每日自动采集上海官方房地产交易数据，可视化展示。
+上海楼市日频网签成交 + 月度二手住宅市场监测。GitHub Actions 每天北京时间 08:00 自动同步并构建看板。
 
-🌐 **在线预览**：https://afw6pe105p.space.minimaxi.com
+## 数据模块与统计口径
 
-## 数据来源
+| 模块 | 指标 | 频率 | 数据源 | 说明 |
+|---|---|---|---|---|
+| 日频成交 | 二手房网签套数、成交面积 | 每日 | [上海网上房地产公开归档](https://github.com/ahbencat/shanghai_fangdi_data) | 官方网签统计口径，可能包含商业及车位 |
+| 日频成交 | 一手房网签套数、成交面积 | 每日 | [上海网上房地产公开归档](https://github.com/ahbencat/shanghai_fangdi_data) | 归档从 2026-10 起提供 |
+| 月度供给 | 二手住宅存量挂牌套数、环比变化 | 月度 | [中指云/CREIS公开月报摘要](https://www.cih-index.com/) | 二手住宅口径，不等同全平台去重挂牌房源 |
+| 月度价格 | 二手住宅挂牌均价、同比变化 | 月度 | [中指云/CREIS公开月报摘要](https://www.cih-index.com/) | 是挂牌报价，不是成交均价 |
+| 月度成交 | 二手住宅成交套数、面积及同比 | 月度 | [中指云/CREIS公开月报摘要](https://www.cih-index.com/) | 住宅口径，不含商业及车位 |
 
-**上海市房地产交易中心** — [网上房地产 fangdi.com.cn](https://www.fangdi.com.cn)
+## 当前暂未接通的数据
 
-| 数据类型 | 说明 | 更新频率 |
-|---|---|---|
-| 二手房昨日成交套数、面积 | 网签数据（T+1） | 每日06:00 |
-| 一手房今日成交套数、面积 | 当日累计 | 实时 |
-| 二手房挂牌套数 | 全市出售挂牌总量 | 实时 |
+以下指标不以估算值冒充真实数据，数据源验证成功后再接入：
 
-> robots.txt：不存在（404），无爬取限制规则。采集间隔 ≥5 秒，合规操作。
+- 每日新增挂牌、撤牌、降价房源数量
+- 每日全市挂牌库存变化
+- 二手住宅成交总金额、成交均价
+- 上海 16 区每日成交量价
+
+特别注意：日频网签套数/面积与中指云月度二手住宅口径不同，不能直接拼接计算同一个价格指标。挂牌均价也不能当成成交均价。
 
 ## 技术架构
 
-```
-GitHub Actions (每日北京时间 08:00)
-  ↓
-Python + Playwright 截图
-  ↓
-Gemini Vision OCR 解析数字
-  ↓
-data/history/data.json 追加写入 → git commit
-  ↓
-Vite 构建 React 前端（JSON 打包进静态文件）
-  ↓
-Vercel 自动部署
+```text
+GitHub Actions（北京时间每天 08:00）
+  ├─ 同步公开归档中的日频一手/二手成交套数与面积
+  ├─ 抓取中指云公开月报列表及摘要
+  ├─ 更新 data/history/data.json
+  ├─ 更新 data/history/market_monthly.json
+  ├─ 提交数据
+  └─ 构建并部署 frontend/dist
 ```
 
-## 采集策略（合规）
+## 目录
 
-- ✅ 只访问公开页面，无需登录
-- ✅ robots.txt 不存在，无限制规则
-- ✅ 截图 + Vision OCR，非结构化爬虫
-- ✅ 每次请求间隔 ≥5 秒
-- ✅ 只采集必要字段
-
-## 目录结构
-
-```
-├── scraper/
-│   ├── scrape.py          # 采集脚本（Playwright + Gemini Vision）
-│   └── requirements.txt
-├── data/
-│   └── history/
-│       └── data.json      # 历史数据（每日追加）
-├── frontend/              # React + Recharts 前端
-│   └── src/
-│       ├── pages/Dashboard.tsx
-│       ├── components/
-│       └── utils/data.ts
-└── .github/workflows/
-    └── daily-scrape.yml   # 每日自动运行
+```text
+scraper/
+  scrape.py             # 日频成交归档同步与总流程
+  market_monthly.py     # 中指云月报摘要解析
+  requirements.txt
+data/history/
+  data.json             # 日频成交历史
+  market_monthly.json   # 月度挂牌与二手住宅市场摘要
+frontend/
+  src/pages/Dashboard.tsx
+.github/workflows/
+  daily-scrape.yml
 ```
 
-## 部署到自己的 GitHub
+## 手动运行
 
-1. Fork 此仓库
-2. 申请百度 OCR API：https://console.bce.baidu.com/ai/#/ai/ocr/overview/index
-   - 创建应用后获得 API Key 和 Secret Key
-   - 通用文字识别（标准版）每天 **500次免费**，完全够用
-3. 在 GitHub Secrets 中添加（仓库 Settings → Secrets → Actions）：
-   - `BAIDU_OCR_API_KEY`：百度应用的 API Key
-   - `BAIDU_OCR_SECRET_KEY`：百度应用的 Secret Key
-4. 开启 GitHub Pages：Settings → Pages → Source 选 `gh-pages` 分支
-5. 手动触发一次 workflow 验证：Actions → 每日采集 → Run workflow
-6. 之后每天北京时间 **08:00** 自动运行
+进入仓库 GitHub Actions，选择「每日采集上海房地产数据」→ Run workflow。运行成功后，Pages 会随工作流构建部署更新。
 
-## OCR 方案说明
+## 数据质量原则
 
-截图采集策略（合规）：
-- GitHub Actions 在境外服务器运行，可正常渲染 fangdi.com.cn
-- Playwright 启动无头 Chromium 截取完整页面截图
-- 截图发送给百度 OCR（通用文字识别）提取文字
-- 正则表达式从文字中解析套数、面积等数字
-- 每次请求间隔 ≥6 秒
+1. 缺失字段保留为 null，不填 0。
+2. 记录来源链接、统计周期和口径。
+3. 日频网签与月度二手住宅统计分别展示。
+4. 月度挂牌均价与成交均价严格区分。
+5. 第三方摘要暂时不可用时，不影响日频成交数据同步，也不覆盖已有月度历史。
