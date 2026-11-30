@@ -284,10 +284,7 @@ async def main():
     except Exception as e:
         print(f"  ❌ 二手房采集异常: {e}")
 
-    print("\n  ⏳ 等待 6 秒（合规间    if all(v is None for v in [sh_u, sh_a, nh_u, nh_a, li_t]):
-        raise RuntimeError("本次采集所有核心字段均为空，拒绝写入空记录；请查看 debug 诊断文件。")
-
-隔）...")
+    print("\n  ⏳ 等待 6 秒（合规间隔）...")
     await asyncio.sleep(6)
 
     try:
@@ -300,6 +297,9 @@ async def main():
     nh_u = trade.get("new_house_units")
     nh_a = trade.get("new_house_area")
     li_t = trade.get("listing_total")
+
+    if all(v is None for v in [sh_u, sh_a, nh_u, nh_a, li_t]):
+        raise RuntimeError("本次采集所有核心字段均为空，拒绝写入空记录；请查看 debug 诊断文件。")
 
     record = {
         "date": today,
