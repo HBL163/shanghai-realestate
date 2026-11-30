@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { allData, getLatest, getLast, formatArea, formatNum, monthlyMarketData } from '../utils/data';
+import { allData, getLatest, getLast, formatArea, formatNum, monthlyMarketData, getMonthlySecondHandSummary } from '../utils/data';
 import { StatCard } from '../components/StatCard';
 import { TrendChart } from '../components/TrendChart';
 import { Building2, TrendingUp, LayoutList, RefreshCw } from 'lucide-react';
@@ -16,6 +16,7 @@ export default function Dashboard() {
   const prev = allData.length >= 2 ? allData[allData.length - 2] : null;
   const chartData = getLast(range);
   const latestMonthly = monthlyMarketData.length ? monthlyMarketData[monthlyMarketData.length - 1] : null;
+  const monthlyDailySummary = getMonthlySecondHandSummary();
 
   if (!latest) {
     return (
@@ -61,7 +62,7 @@ export default function Dashboard() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-gray-900">
-              {latest.date} 数据快报
+              {latest.date} 最新已归档成交数据
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
               一手房为当日成交 · 二手房为昨日网签（T+1）
@@ -148,6 +149,30 @@ export default function Dashboard() {
                 getValue: r => r.listing.total,
               }]}
             />
+          </div>
+        </section>
+
+        {/* ── 基于每日网签归档汇总的月度成交 ── */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2"><LayoutList size={15} className="text-blue-500" /><h2 className="text-sm font-semibold text-gray-700">二手房月度网签汇总</h2></div>
+            <span className="text-xs text-gray-400">由每日套数、面积直接加总</span>
+          </div>
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-100">
+              <h3 className="text-sm font-semibold text-gray-700">月度成交趋势</h3>
+              <p className="text-xs text-gray-400 mt-1">成交金额与成交均价尚无可靠日频数据，因此不计算估算价格；月度面积仅合计已归档日期。</p>
+            </div>
+            <div className="overflow-x-auto"><table className="w-full text-sm">
+              <thead><tr className="bg-gray-50 text-gray-500 text-xs">
+                <th className="px-4 py-3 text-left font-medium">月份</th><th className="px-4 py-3 text-right font-medium">有数据天数</th><th className="px-4 py-3 text-right font-medium">成交套数</th><th className="px-4 py-3 text-right font-medium">成交面积</th><th className="px-4 py-3 text-right font-medium">套均面积</th>
+              </tr></thead>
+              <tbody className="divide-y divide-gray-50">{[...monthlyDailySummary].reverse().map(row => (
+                <tr key={row.period} className="hover:bg-gray-50">
+                  <td className="px-4 py-3 font-medium text-gray-900">{row.period}</td><td className="px-4 py-3 text-right text-gray-600">{row.days}</td><td className="px-4 py-3 text-right text-blue-700">{formatNum(row.units)} 套</td><td className="px-4 py-3 text-right text-gray-700">{formatArea(row.area)}</td><td className="px-4 py-3 text-right text-violet-700">{row.avgArea == null ? '—' : row.avgArea + '㎡'}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
           </div>
         </section>
 
