@@ -61,6 +61,13 @@ def number(pattern, text, cast=float):
         return None
 
 
+def signed_percent(pattern_base, text):
+    match = re.search(pattern_base + r"，同比(增长|下降)\s*([\d.]+)%", text)
+    if not match:
+        return None
+    value = float(match.group(2))
+    return value if match.group(1) == "增长" else -value
+
 def load_existing():
     if OUTPUT.exists():
         try:
@@ -127,8 +134,8 @@ def sync_monthly_report():
     tx_units = number(r"二手住宅成交([\d,]+)套", text, int)
     tx_area = number(r"二手住宅成交面积为\s*([\d,.]+)\s*万㎡", text)
     listing_price = number(r"二手住宅挂牌均价为\s*([\d,]+)\s*元/㎡", text, int)
-    tx_yoy = number(r"二手住宅成交[\d,]+套，同比增长\s*([\d.]+)%", text)
-    area_yoy = number(r"二手住宅成交面积为\s*[\d,.]+\s*万㎡，同比增长\s*([\d.]+)%", text)
+    tx_yoy = signed_percent(r"二手住宅成交[\d,]+套", text)
+    area_yoy = signed_percent(r"二手住宅成交面积为\s*[\d,.]+\s*万㎡", text)
     listing_price_yoy = number(r"二手住宅挂牌均价为\s*[\d,]+\s*元/㎡，同比下降\s*([\d.]+)%", text)
     if listing_price_yoy is None:
         listing_price_yoy = number(r"二手住宅挂牌均价为\s*[\d,]+\s*元/㎡，同比上涨\s*([\d.]+)%", text)
