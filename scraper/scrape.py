@@ -6,6 +6,7 @@
 因此不猜字段、不用 0 填充，也不把未采集标记成成功。
 """
 import json
+import re
 import sys
 from datetime import date, datetime
 from pathlib import Path
