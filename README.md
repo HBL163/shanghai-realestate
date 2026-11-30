@@ -19,7 +19,7 @@
 ## 技术架构
 
 ```
-GitHub Actions (每日 08:00)
+GitHub Actions (每日北京时间 08:00)
   ↓
 Python + Playwright 截图
   ↓
@@ -69,7 +69,7 @@ Vercel 自动部署
    - `BAIDU_OCR_SECRET_KEY`：百度应用的 Secret Key
 4. 开启 GitHub Pages：Settings → Pages → Source 选 `gh-pages` 分支
 5. 手动触发一次 workflow 验证：Actions → 每日采集 → Run workflow
-6. 之后每天 08:30 自动运行
+6. 之后每天北京时间 **08:00** 自动运行
 
 ## OCR 方案说明
 
