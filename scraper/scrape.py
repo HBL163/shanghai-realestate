@@ -110,58 +110,122 @@ def fetch_second_hand_units():
     return units, payload
 
 
-def main():
-    today = date.today().isoformat()
-    force = "--force" in sys.argv
-    print(f"\n🏠 上海房地产数据采集 [{today}]")
-    print("─" * 48)
-
-    history = load_history()
-    if any(r.get("date") == today for r in history) and not force:
-        print("⚠️ 今日数据已存在，跳过（加 --force 强制重采）")
-        return
-
-    units, raw_payload = fetch_second_hand_units()
-
-    # 该公开接口资料仅确认 sellcount。其他指标保持 null，等待找到可验证的数据源。
-    record = {
-        "date": today,
-        "scraped_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "second_hand": {
-            "units": units,
-            "area": None,
-            "avg_area": None,
-            "total_amount": None,
-            "avg_price": None,
-            "note": "昨日网签成交套数；来源接口字段 sellcount",
-        },
-        "new_house": {
-            "units": None,
-            "area": None,
-            "avg_area": None,
-            "note": "尚未接入可验证数据源",
-        },
-        "listing": {
-            "total": None,
-            "new": None,
-            "removed": None,
-            "price_reduced": None,
-            "note": "尚未接入可验证数据源",
-        },
-        "source": {
-            "name": "上海网上房地产",
-            "endpoint": API_URL,
-            "raw_fields": sorted(raw_payload.keys()),
-        },
+def sync_public_archive():
+    """从公开的逐日归档同步成交套数和面积；不再直连会返回 412 的房管局站点。"""
+    api = "https://api.github.com/repos/ahbencat/shanghai_fangdi_data/contents/monthly"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "shanghai-realestate-daily-sync",
     }
+    print(f"  → 获取公开月度数据目录：{api}")
+    listing = requests.get(api, headers=headers, timeout=30)
+    print(f"  → GitHub API HTTP 状态：{listing.status_code}")
+    listing.raise_for_status()
+    files = listing.json()
+    monthly_files = [
+        item for item in files
+        if item.get("type") == "file"
+        and item.get("name", "").endswith(".md")
+        and len(item.get("name", "")) == 10
+    ]
+    if not monthly_files:
+        raise RuntimeError("公开归档目录没有找到 YYYY-MM.md 月度文件")
 
-    history = [r for r in history if r.get("date") != today]
-    history.append(record)
-    history.sort(key=lambda x: x.get("date", ""))
-    save_history(history)
+    # date -> record; 从归档中提取二手房和一手房每日明细
+    by_date = {}
+    row_re = re.compile(
+        r"^\\|\\s*(20\\d{2}-\\d{2}-\\d{2})\\s*\\|\\s*"
+        r"([\\d,]+)\\s*\\|\\s*([\\d,]+(?:\\.\\d+)?)\\s*\\|"
+    )
 
-    print(f"\n✅ 已保存：{HISTORY_FILE}")
-    print(json.dumps(record, ensure_ascii=False, indent=2))
+    for item in sorted(monthly_files, key=lambda x: x["name"]):
+        url = item.get("download_url") or (
+            "https://raw.githubusercontent.com/ahbencat/shanghai_fangdi_data/main/monthly/"
+            + item["name"]
+        )
+        response = requests.get(url, headers={"User-Agent": headers["User-Agent"]}, timeout=30)
+        response.raise_for_status()
+        section = None
+        for line in response.text.splitlines():
+            line = line.strip()
+            if line.startswith("## "):
+                if "二手房每日明细" in line:
+                    section = "second_hand"
+                elif "一手房每日明细" in line:
+                    section = "new_house"
+                else:
+                    section = None
+                continue
+            if section not in ("second_hand", "new_house"):
+                continue
+            match = row_re.match(line)
+            if not match:
+                continue
+            day, units_text, area_text = match.groups()
+            units = int(units_text.replace(",", ""))
+            area = float(area_text.replace(",", ""))
+            record = by_date.setdefault(day, {
+                "date": day,
+                "scraped_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "second_hand": {
+                    "units": None, "area": None, "avg_area": None,
+                    "total_amount": None, "avg_price": None,
+                    "note": "公开归档：上海网上房地产网签数据；由第三方每日归档同步",
+                },
+                "new_house": {
+                    "units": None, "area": None, "avg_area": None,
+                    "note": "公开归档：上海网上房地产网签数据；由第三方每日归档同步",
+                },
+                "listing": {
+                    "total": None, "new": None, "removed": None, "price_reduced": None,
+                    "note": "尚未接入可验证数据源",
+                },
+                "source": {
+                    "name": "ahbencat/shanghai_fangdi_data（归档注明数据源为上海网上房地产）",
+                    "url": "https://github.com/ahbencat/shanghai_fangdi_data",
+                },
+            })
+            record[section]["units"] = units
+            record[section]["area"] = area
+            record[section]["avg_area"] = round(area / units, 2) if units else None
+
+    if not by_date:
+        raise RuntimeError("成功访问公开归档，但没有解析到任何每日成交明细；拒绝写入空数据")
+
+    print(f"  ✅ 从公开归档解析到 {len(by_date)} 个日期")
+    latest = max(by_date)
+    print(f"  ✅ 最新归档日期：{latest}")
+    return by_date
+
+
+def main():
+    print(f"\\n🏠 上海房地产数据同步 [{date.today().isoformat()}]")
+    print("─" * 48)
+    history = load_history()
+    archived = sync_public_archive()
+
+    merged = {r.get("date"): r for r in history if r.get("date")}
+    updated = 0
+    for day, incoming in archived.items():
+        old = merged.get(day, {})
+        # 仅覆盖归档明确提供的成交套数、面积；保留其他历史字段及挂牌数据。
+        for market in ("second_hand", "new_house"):
+            source_data = incoming.get(market, {})
+            if source_data.get("units") is not None and source_data.get("area") is not None:
+                old.setdefault(market, {}).update(source_data)
+        old.setdefault("date", day)
+        old.setdefault("scraped_at", incoming["scraped_at"])
+        old.setdefault("listing", incoming["listing"])
+        old["source"] = incoming["source"]
+        merged[day] = old
+        updated += 1
+
+    result = sorted(merged.values(), key=lambda r: r.get("date", ""))
+    save_history(result)
+    print(f"\\n✅ 已同步 {updated} 天数据；数据库共 {len(result)} 天")
+    print(f"📁 已保存：{HISTORY_FILE}")
+    print(f"📅 最新日期：{max(archived)}")
+    print("ℹ️ 当前公开归档提供成交套数和面积；成交总金额、成交均价及挂牌变化尚无可验证字段。")
 
 
 if __name__ == "__main__":
