@@ -134,10 +134,6 @@ def sync_public_archive():
 
     # date -> record; 从归档中提取二手房和一手房每日明细
     by_date = {}
-    row_re = re.compile(
-        r"^\\|\\s*(20\\d{2}-\\d{2}-\\d{2})\\s*\\|\\s*"
-        r"([\\d,]+)\\s*\\|\\s*([\\d,]+(?:\\.\\d+)?)\\s*\\|"
-    )
 
     for item in sorted(monthly_files, key=lambda x: x["name"]):
         url = item.get("download_url") or (
@@ -159,12 +155,18 @@ def sync_public_archive():
                 continue
             if section not in ("second_hand", "new_house"):
                 continue
-            match = row_re.match(line)
-            if not match:
+            if not line.startswith("|"):
                 continue
-            day, units_text, area_text = match.groups()
-            units = int(units_text.replace(",", ""))
-            area = float(area_text.replace(",", ""))
+            cells = [cell.strip() for cell in line.split("|")]
+            if len(cells) < 4 or not cells[1].startswith("20"):
+                continue
+            day, units_text, area_text = cells[1], cells[2], cells[3]
+            try:
+                datetime.strptime(day, "%Y-%m-%d")
+                units = int(units_text.replace(",", ""))
+                area = float(area_text.replace(",", ""))
+            except ValueError:
+                continue
             record = by_date.setdefault(day, {
                 "date": day,
                 "scraped_at": datetime.now().astimezone().isoformat(timespec="seconds"),
