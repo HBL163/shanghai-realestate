@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { allData, getLatest, getLast, formatArea, formatNum } from '../utils/data';
+import { allData, getLatest, getLast, formatArea, formatNum, monthlyMarketData } from '../utils/data';
 import { StatCard } from '../components/StatCard';
 import { TrendChart } from '../components/TrendChart';
 import { Building2, TrendingUp, LayoutList, RefreshCw } from 'lucide-react';
@@ -15,6 +15,7 @@ export default function Dashboard() {
   const latest = getLatest();
   const prev = allData.length >= 2 ? allData[allData.length - 2] : null;
   const chartData = getLast(range);
+  const latestMonthly = monthlyMarketData.length ? monthlyMarketData[monthlyMarketData.length - 1] : null;
 
   if (!latest) {
     return (
@@ -107,11 +108,9 @@ export default function Dashboard() {
               curr={sh.avg_area}
               prev={prev?.second_hand.avg_area}
               accent="violet" />
-            <StatCard title="挂牌套数"
-              value={`${formatNum(li.total)} 套`}
-              sub="出售挂牌总量"
-              curr={li.total}
-              prev={prev?.listing.total}
+            <StatCard title="日频挂牌套数"
+              value={li.total == null ? '待接入' : formatNum(li.total) + ' 套'}
+              sub="公开日频数据源尚未接通"
               accent="amber" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -140,7 +139,7 @@ export default function Dashboard() {
           <div className="mt-3">
             <TrendChart
               data={chartData}
-              title="二手房挂牌套数趋势"
+              title="二手房日频挂牌套数趋势（待接入）"
               area
               series={[{
                 key: 'listing',
@@ -152,6 +151,30 @@ export default function Dashboard() {
           </div>
         </section>
 
+        {/* ── 中指云月度二手住宅市场摘要 ── */}
+        {latestMonthly && (
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2"><LayoutList size={15} className="text-amber-500" /><h2 className="text-sm font-semibold text-gray-700">二手住宅月度市场监测</h2></div>
+              <span className="text-xs text-gray-400">{latestMonthly.period} · 月度口径</span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+              <StatCard title="存量挂牌套数" value={latestMonthly.listing_stock_units == null ? "—" : formatNum(latestMonthly.listing_stock_units) + " 套"} sub={latestMonthly.listing_stock_mom_change == null ? "较上月变化：—" : "较上月" + (latestMonthly.listing_stock_mom_change >= 0 ? "增加 " : "减少 ") + formatNum(Math.abs(latestMonthly.listing_stock_mom_change)) + " 套"} accent="amber" />
+              <StatCard title="二手住宅挂牌均价" value={latestMonthly.listing_avg_price_yuan_sqm == null ? "—" : formatNum(latestMonthly.listing_avg_price_yuan_sqm) + " 元/㎡"} sub={latestMonthly.listing_avg_price_yoy_pct == null ? "同比：—" : "同比 " + (latestMonthly.listing_avg_price_yoy_pct > 0 ? "+" : "") + latestMonthly.listing_avg_price_yoy_pct + "%"} accent="violet" />
+              <StatCard title="二手住宅成交套数" value={latestMonthly.second_hand_residential_units == null ? "—" : formatNum(latestMonthly.second_hand_residential_units) + " 套"} sub={latestMonthly.second_hand_residential_units_yoy_pct == null ? "同比：—" : "同比 +" + latestMonthly.second_hand_residential_units_yoy_pct + "%"} accent="blue" />
+              <StatCard title="二手住宅成交面积" value={latestMonthly.second_hand_residential_area_wan_sqm == null ? "—" : latestMonthly.second_hand_residential_area_wan_sqm + " 万㎡"} sub={latestMonthly.second_hand_residential_area_yoy_pct == null ? "同比：—" : "同比 +" + latestMonthly.second_hand_residential_area_yoy_pct + "%"} accent="emerald" />
+            </div>
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+              <div className="px-5 py-4 border-b border-gray-100"><h3 className="text-sm font-semibold text-gray-700">月度挂牌与成交摘要历史</h3><p className="text-xs text-gray-400 mt-1">挂牌均价是挂牌报价，不是成交均价；成交指标为二手住宅口径，不含商业和车位。</p></div>
+              <div className="overflow-x-auto"><table className="w-full text-sm">
+                <thead><tr className="bg-gray-50 text-gray-500 text-xs"><th className="px-4 py-3 text-left font-medium">月份</th><th className="px-4 py-3 text-right font-medium">存量挂牌</th><th className="px-4 py-3 text-right font-medium">挂牌均价</th><th className="px-4 py-3 text-right font-medium">住宅成交套数</th><th className="px-4 py-3 text-right font-medium">住宅成交面积</th><th className="px-4 py-3 text-right font-medium">来源</th></tr></thead>
+                <tbody className="divide-y divide-gray-50">{[...monthlyMarketData].reverse().map(row => (
+                  <tr key={row.period} className="hover:bg-gray-50"><td className="px-4 py-3 font-medium text-gray-900">{row.period}</td><td className="px-4 py-3 text-right text-amber-700">{formatNum(row.listing_stock_units)}</td><td className="px-4 py-3 text-right text-violet-700">{row.listing_avg_price_yuan_sqm == null ? "—" : formatNum(row.listing_avg_price_yuan_sqm) + " 元/㎡"}</td><td className="px-4 py-3 text-right text-gray-700">{formatNum(row.second_hand_residential_units)}</td><td className="px-4 py-3 text-right text-gray-700">{row.second_hand_residential_area_wan_sqm == null ? "—" : row.second_hand_residential_area_wan_sqm + " 万㎡"}</td><td className="px-4 py-3 text-right"><a href={row.report_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">月报摘要</a></td></tr>
+                ))}</tbody></table></div>
+              <div className="px-5 py-3 border-t border-gray-100 text-xs text-gray-400">数据来源：中指云/CREIS 公开月报摘要。{latestMonthly.notes.join(" ")}</div>
+            </div>
+          </section>
+        )}
         {/* ── 一手房 ── */}
         <section>
           <div className="flex items-center gap-2 mb-3">
