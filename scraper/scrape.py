@@ -39,31 +39,49 @@ def save_history(records):
 
 
 def fetch_second_hand_units():
-    """先访问公开页面建立会话，再按公开页面请求方式 POST JSON 接口。"""
+    """按公开技术文章记录的流程请求接口；首页 4xx 不应提前阻断 API 测试。"""
     session = requests.Session()
-    session.headers.update({"User-Agent": UA})
-
-    print(f"  → 初始化公开页面会话：{PAGE_URL}")
-    page = session.get(PAGE_URL, timeout=30)
-    print(f"  → 页面 HTTP 状态：{page.status_code}")
-    page.raise_for_status()
+    headers_page = {"User-Agent": UA}
+    print(f"  → 尝试初始化公开页面会话：{PAGE_URL}")
+    try:
+        page = session.get(PAGE_URL, headers=headers_page, timeout=30)
+        print(f"  → 页面 HTTP 状态：{page.status_code}（继续测试数据接口）")
+        print(f"  → 页面 Set-Cookie 数量：{len(page.cookies)}")
+        (DEBUG_DIR / f"homepage_{date.today().isoformat()}.txt").write_text(
+            f"status={page.status_code}\nurl={page.url}\n"
+            f"headers={dict(page.headers)}\nbody_prefix={page.text[:2000]}",
+            encoding="utf-8",
+        )
+    except requests.RequestException as exc:
+        print(f"  ⚠️ 首页请求失败，但仍继续直接测试 API：{exc}")
 
     headers = {
         "Accept": "application/json, text/javascript, */*; q=0.01",
-        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Connection": "keep-alive",
         "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
         "Origin": "https://www.fangdi.com.cn",
         "Referer": PAGE_URL,
-        "X-Requested-With": "XMLHttpRequest",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin",
         "User-Agent": UA,
+        "X-Requested-With": "XMLHttpRequest",
+        "sec-ch-ua": '"Not:A-Brand";v="24", "Chromium";v="134"',
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": '"Linux"',
     }
     print(f"  → 请求公开 JSON 接口：{API_URL}")
     response = session.post(API_URL, headers=headers, data="", timeout=30)
     print(f"  → API HTTP 状态：{response.status_code}")
+    raw_path = DEBUG_DIR / f"oldhouse_api_{date.today().isoformat()}.txt"
+    raw_path.write_text(
+        f"status={response.status_code}\nurl={response.url}\n"
+        f"headers={dict(response.headers)}\nbody={response.text[:10000]}",
+        encoding="utf-8",
+    )
     response.raise_for_status()
 
-    raw_path = DEBUG_DIR / f"oldhouse_api_{date.today().isoformat()}.json"
-    raw_path.write_text(response.text, encoding="utf-8")
     try:
         payload = response.json()
     except ValueError as exc:
@@ -88,7 +106,7 @@ def fetch_second_hand_units():
         raise RuntimeError(f"sellcount 不应为负数：{units}")
 
     print(f"  ✅ 二手房昨日网签成交套数：{units}")
-    print(f"  ℹ️ 原始 JSON 已保存：{raw_path}")
+    print(f"  ℹ️ 原始接口响应已保存：{raw_path}")
     return units, payload
 
 
