@@ -29,7 +29,6 @@ jobs:
         run: |
           cd scraper
           pip install -r requirements.txt
-          playwright install chromium --with-deps
 
       - name: 运行采集脚本
         env:
