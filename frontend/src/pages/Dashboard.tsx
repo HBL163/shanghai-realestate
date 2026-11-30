@@ -13,8 +13,8 @@ const RANGES = [
 export default function Dashboard() {
   const [range, setRange] = useState(30);
   const latest = getLatest();
-  const prev = allData.length >= 2 ? allData[allData.length - 2] : null;
   const chartData = getLast(range);
+  const prev = chartData.length >= 2 ? chartData[chartData.length - 2] : null;
   const latestMonthly = monthlyMarketData.length ? monthlyMarketData[monthlyMarketData.length - 1] : null;
   const monthlyDailySummary = getMonthlySecondHandSummary();
 
