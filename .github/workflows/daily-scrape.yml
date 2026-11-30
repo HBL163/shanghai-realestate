@@ -2,8 +2,8 @@ name: 每日采集上海房地产数据
 
 on:
   schedule:
-    # 每天北京时间 08:30（UTC 00:30）
-    - cron: '30 0 * * *'
+    # 每天北京时间 08:00（UTC 00:00）
+    - cron: '0 0 * * *'
   workflow_dispatch:
 
 jobs:
