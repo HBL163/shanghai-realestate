@@ -9893,20 +9893,26 @@
     "date": "2026-11-30",
     "scraped_at": "2026-11-30T07:42:00",
     "second_hand": {
-      "units": null,
-      "area": null,
-      "avg_area": null,
-      "note": "昨日网签成交（T+1）"
+      "units": 875,
+      "area": 67594.03,
+      "avg_area": 77.25,
+      "note": "公开归档：上海网上房地产网签数据；由第三方每日归档同步",
+      "total_amount": null,
+      "avg_price": null
     },
     "new_house": {
-      "units": null,
-      "area": null,
-      "avg_area": null,
-      "note": "今日成交（当日累计）"
+      "units": 863,
+      "area": 88897.5,
+      "avg_area": 103.01,
+      "note": "公开归档：上海网上房地产网签数据；由第三方每日归档同步"
     },
     "listing": {
       "total": null,
       "note": "二手房出售挂牌套数"
+    },
+    "source": {
+      "name": "ahbencat/shanghai_fangdi_data（归档注明数据源为上海网上房地产）",
+      "url": "https://github.com/ahbencat/shanghai_fangdi_data"
     }
   }
 ]
