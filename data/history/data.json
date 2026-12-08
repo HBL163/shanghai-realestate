@@ -10088,5 +10088,34 @@
       "name": "ahbencat/shanghai_fangdi_data（归档注明数据源为上海网上房地产）",
       "url": "https://github.com/ahbencat/shanghai_fangdi_data"
     }
+  },
+  {
+    "second_hand": {
+      "units": 683,
+      "area": 59812.97,
+      "avg_area": 87.57,
+      "total_amount": null,
+      "avg_price": null,
+      "note": "公开归档：上海网上房地产网签数据；由第三方每日归档同步"
+    },
+    "new_house": {
+      "units": 386,
+      "area": 36706.68,
+      "avg_area": 95.1,
+      "note": "公开归档：上海网上房地产网签数据；由第三方每日归档同步"
+    },
+    "date": "2026-12-07",
+    "scraped_at": "2026-12-08T10:42:44+00:00",
+    "listing": {
+      "total": null,
+      "new": null,
+      "removed": null,
+      "price_reduced": null,
+      "note": "尚未接入可验证数据源"
+    },
+    "source": {
+      "name": "ahbencat/shanghai_fangdi_data（归档注明数据源为上海网上房地产）",
+      "url": "https://github.com/ahbencat/shanghai_fangdi_data"
+    }
   }
 ]
